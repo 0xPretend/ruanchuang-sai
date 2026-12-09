@@ -1,0 +1,107 @@
+[
+  {
+    "evidence_id": "bbc-lego-2015",
+    "keywords": [
+      "乐高",
+      "lego",
+      "ella robinson",
+      "布莱顿",
+      "brighton",
+      "海滩"
+    ],
+    "title": "BBC News · Mapped: The beaches where Lego washes up",
+    "source_url": "https://www.bbc.com/news/magazine-28367198",
+    "excerpt": "Jan 3, 2015: A Lego dragon was found on Brighton beach by artist Ella Robinson. Objects washed ashore are commonly photographed indoors after retrieval.",
+    "published_at": "2015-01-03",
+    "retrieved_at": "2026-12-08T08:00:00Z",
+    "default_relation": "supports",
+    "domain": "文娱生活"
+  },
+  {
+    "evidence_id": "nobel-lit-2012",
+    "keywords": [
+      "莫言",
+      "诺贝尔文学奖",
+      "2012"
+    ],
+    "title": "诺贝尔奖官网 · 2012 年文学奖",
+    "source_url": "https://www.nobelprize.org/prizes/literature/2012/summary/",
+    "excerpt": "The Nobel Prize in Literature 2012 was awarded to Mo Yan",
+    "excerpt_sha256": "58600359afd5fc0ebe0e5196b5f1eca66ac8f5d3b29cf55238cda4cfff00ecbe",
+    "published_at": "2012-10-11",
+    "retrieved_at": "2026-12-04T12:00:02Z",
+    "default_relation": "supports",
+    "domain": "文娱生活"
+  },
+  {
+    "evidence_id": "nobel-lit-2013",
+    "keywords": [
+      "莫言",
+      "诺贝尔文学奖",
+      "2013",
+      "艾丽丝",
+      "munro"
+    ],
+    "title": "诺贝尔奖官网 · 2013 年文学奖",
+    "source_url": "https://www.nobelprize.org/prizes/literature/2013/summary/",
+    "excerpt": "The Nobel Prize in Literature 2013 was awarded to Alice Munro",
+    "excerpt_sha256": "919ed408a3d3f7767d6d9e76a18e18578a4b1e371287998024e4c83712ab4380",
+    "published_at": "2013-10-10",
+    "retrieved_at": "2026-12-04T12:01:37Z",
+    "default_relation": "refutes",
+    "domain": "文娱生活"
+  },
+  {
+    "evidence_id": "who-diabetes-myth",
+    "keywords": [
+      "白醋",
+      "鸡蛋",
+      "柠檬水",
+      "糖尿病",
+      "抗癌",
+      "根治"
+    ],
+    "title": "世界卫生组织（WHO）糖尿病诊疗事实清单 & 科学辟谣",
+    "source_url": "https://www.who.int/zh/news-room/fact-sheets/detail/diabetes",
+    "excerpt": "目前没有任何单一食物、食醋或柠檬水能够“根治”糖尿病或治愈癌症；糖尿病需依靠规范医学诊疗、饮食控制与规律监测，轻信偏方停药存在严重健康风险。",
+    "published_at": "2024-11-14",
+    "retrieved_at": "2026-12-08T08:00:00Z",
+    "default_relation": "refutes",
+    "domain": "健康医疗"
+  },
+  {
+    "evidence_id": "piyao-metro-oldimg",
+    "keywords": [
+      "地铁",
+      "暴雨",
+      "停运",
+      "倒灌",
+      "2号线",
+      "积水"
+    ],
+    "title": "中国互联网联合辟谣平台 · 汛期“暴雨地铁旧图新用”典型辟谣通告",
+    "source_url": "https://www.piyao.org.cn/",
+    "excerpt": "经核查，网传“地铁站台暴雨倒灌停运”多为 2021 年历史汛期旧画面拼接新字幕传播；截至核验时刻，轨道交通官方渠道未发布 2 号线全线停运公告。",
+    "published_at": "2026-07-15",
+    "retrieved_at": "2026-12-08T08:00:00Z",
+    "default_relation": "refutes",
+    "domain": "灾害应急"
+  },
+  {
+    "evidence_id": "piyao-bridge-aigc",
+    "keywords": [
+      "大桥",
+      "跨海大桥",
+      "断裂",
+      "坠海",
+      "坍塌"
+    ],
+    "title": "中国互联网联合辟谣平台 · AIGC 合成灾情桥梁断裂图核查指引",
+    "source_url": "https://www.piyao.org.cn/",
+    "excerpt": "网传“某网红跨海大桥主跨断裂”无交通管理部门及主流媒体通报；结合图像 ELA 压缩误差与结构特征检测，画面存在明显局部拼接与 AI 合成伪造迹象。",
+    "published_at": "2026-11-20",
+    "retrieved_at": "2026-12-08T08:00:00Z",
+    "default_relation": "refutes",
+    "domain": "灾害应急"
+  }
+]

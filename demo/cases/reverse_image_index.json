@@ -1,0 +1,47 @@
+[
+  {
+    "id": "rev-bbc-lego-2015",
+    "title": "BBC News & Ella Robinson 2015 原图存档",
+    "source_url": "https://www.bbc.com/news/magazine-28367198",
+    "original_date": "2015-01-03",
+    "caption": "英国艺术家 Ella Robinson 在布莱顿海滩拾获 1997 年货轮落海漂流乐高龙后，带回室内桌面拍摄并附署名水印，被 BBC 报道收录。",
+    "phash": "38763939d231b2b6",
+    "sha256": "ea629dea5daad97fe6182dfe0f99eb90c269cf7f8294d5c43b3ba2aa7c75917a",
+    "ocr_keywords": [
+      "Ella Robinson",
+      "Brighton",
+      "室内桌面"
+    ],
+    "tag": "verified_authentic_photo"
+  },
+  {
+    "id": "rev-flood-2021-archive",
+    "title": "2021 年历史极端暴雨地铁积水存档图",
+    "source_url": "https://www.piyao.org.cn/",
+    "original_date": "2021-07-20",
+    "caption": "该站台积水画面系 2021 年历史极端降雨旧图，曾多次在各地雨季被裁切加红字横幅移花接木为“今日停运”。",
+    "phash": "178ece2606414717",
+    "sha256": "21bd4571971b35a28e77e7e1edce7a82bfaede26fd93f036dbab701c6dbcc3f1",
+    "ocr_keywords": [
+      "地铁2号线",
+      "历史存档",
+      "2021"
+    ],
+    "tag": "old_image_archive"
+  },
+  {
+    "id": "rev-bridge-aigc-sample",
+    "title": "桥梁断裂 AI 合成/局部拼接取证样本",
+    "source_url": "https://www.piyao.org.cn/",
+    "original_date": "2026-12-01",
+    "caption": "跨海大桥桥面断裂图像存在显著局部高频拼接噪点与拉索几何断裂，系典型视觉伪造特征。",
+    "phash": "442b2b33332b4e3a",
+    "sha256": "a9a9de26258da4f115fbb9e9374cb4c68a759b9eec9f59c9219c8a456b24e3ac",
+    "ocr_keywords": [
+      "跨海大桥",
+      "AIGC",
+      "AI生成"
+    ],
+    "tag": "aigc_forged_archive"
+  }
+]

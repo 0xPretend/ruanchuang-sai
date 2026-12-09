@@ -1,0 +1,62 @@
+[
+  {
+    "case_id": "lego_dragon_mar",
+    "title": "布莱顿海滩乐高龙（MAR论文经典反转）",
+    "category": "跨端元认知反转",
+    "recommended_origin": "phone",
+    "badge": "手机发起 · 手表1秒反转",
+    "text": "艺术家 Ella Robinson 在英国布莱顿海滩捡到一只漂流乐高龙，并拍摄了配图。",
+    "image_file": "case_lego_dragon.png",
+    "description": "致敬 MAR 论文 Fig.3：V1 反方质疑海滩文字与室内拍照冲突，手表 1 秒点选「带回家后补拍」即可让双端辩论收敛为真实新闻。"
+  },
+  {
+    "case_id": "metro_flood_old_img",
+    "title": "网传今日暴雨地铁2号线全线停运",
+    "category": "旧图新用 · 跨模态错位",
+    "recommended_origin": "phone",
+    "badge": "反图溯源 · 腕上震动拦截",
+    "text": "紧急转发！刚刚暴雨倒灌导致本市地铁2号线全线停运，现场积水已没过站台，大家千万别坐地铁！",
+    "image_file": "case_metro_flood.png",
+    "description": "pHash 反向搜图命中 2021 历史暴雨档案，手机展示跨模态矛盾链，手表实时弹出珊瑚红「暂缓转发」护栏。"
+  },
+  {
+    "case_id": "health_vinegar_watch",
+    "title": "长辈口述：白醋泡鸡蛋加柠檬水根治糖尿病",
+    "category": "健康谣言 · 手表首核",
+    "recommended_origin": "watch",
+    "badge": "手表独立语音首核",
+    "text": "饭局听长辈说每天空腹喝白醋泡鸡蛋加柠檬水，坚持一个月就能彻底根治糖尿病还能抗癌。",
+    "image_file": null,
+    "description": "无手机态手表主场：抬腕语音发起核验，MAR 启用健康医疗专家画像与权威医学辟谣源，3秒腕上预警。"
+  },
+  {
+    "case_id": "bridge_aigc_forged",
+    "title": "网传网红跨海大桥主跨刚刚突发断裂",
+    "category": "视觉伪造 · ELA取证",
+    "recommended_origin": "phone",
+    "badge": "ELA 篡改热力图取证",
+    "text": "突发！某网红跨海大桥主跨刚刚发生断裂事故，现场画面曝光，已有车辆坠海！",
+    "image_file": "case_bridge_aigc.png",
+    "description": "展示 MAR 图像真实性智能体 + ELA 压缩误差高异常定位，识别 AI 合成/拼接伪造图。"
+  },
+  {
+    "case_id": "campus_notice_refusal",
+    "title": "群聊截图：明早全校停课且考场改新校区",
+    "category": "证据不足 · 保守拒判",
+    "recommended_origin": "phone",
+    "badge": "拒判机制 → 手表补证",
+    "text": "群里都在转明天上午全校停课改线上、期末考场全部改到新校区，不知道是不是真的。",
+    "image_file": "case_campus_notice.png",
+    "description": "缺失官方公告、日期与发文号，V1 严格输出「证据不足（待核实）」，手表 1 秒反馈核查线索后演进为 V2。"
+  },
+  {
+    "case_id": "nobel_moyan_regression",
+    "title": "莫言获诺贝尔文学奖年份核验",
+    "category": "权威快照 · 回归验证",
+    "recommended_origin": "phone",
+    "badge": "诺奖官网 SHA-256 核验",
+    "text": "莫言获得诺贝尔文学奖",
+    "image_file": "case_nobel_moyan.png",
+    "description": "兼容原团队诺奖回归场景：V1 缺少年份待核实，手表 1 秒补充 2012（支持）或 2013（发现冲突）。"
+  }
+]
