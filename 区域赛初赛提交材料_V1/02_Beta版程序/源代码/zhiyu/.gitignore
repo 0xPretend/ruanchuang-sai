@@ -1,0 +1,12 @@
+.env
+.env.local
+.local/
+.build/
+.verify_state/
+demo/cases/ela/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.sqlite
+*.log
+*.idsig

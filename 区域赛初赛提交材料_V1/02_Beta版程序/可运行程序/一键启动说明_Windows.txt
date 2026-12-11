@@ -1,0 +1,12 @@
+知域 ZhiYu Beta V1.0 快速运行指引
+========================================
+1. 可安装双端 APK（已签名）：
+   - zhiyu-phone.apk : Android 9.0+ (API 28+) 手机端
+   - zhiyu-watch.apk : Wear OS 3.0+ (API 30+) 圆屏手表独立端
+2. 启动统一后端与桌面三栏真机外壳展示台：
+   a) 进入 ../源代码/zhiyu/ 目录，首次运行执行：pip install -r requirements.txt
+   b) 双击 ../源代码/zhiyu/start-zhiyu.cmd 或运行：python start_zhiyu.py
+   c) 浏览器将自动打开 http://127.0.0.1:18765/ ，默认支持离线混合引擎零成本评测，
+      亦可在网页右上角「配置 DeepSeek API」中填入您的 Key 实时体验在线多轮 MAR 辩论。
+3. 真机/模拟器配对凭据：账号 demo  |  配对码 202688
+   详细说明请查阅上级目录《Beta版程序安装与运行说明.md》。

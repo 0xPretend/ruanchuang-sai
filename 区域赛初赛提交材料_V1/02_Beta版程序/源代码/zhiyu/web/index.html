@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>知域 ZhiYu · 跨终端人机协同元认知可信信息感知系统</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <!-- TOP HEADER -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">知</div>
+      <div>
+        <div class="brand-title">
+          知域 ZhiYu
+          <span class="brand-tag">KDD 2026 MAR 多智能体封装</span>
+          <span class="brand-tag" style="background:rgba(16,185,129,0.14);color:#6ee7b7;border-color:rgba(16,185,129,0.3);">AI 融入日常 · 双端均势协同</span>
+        </div>
+        <div class="brand-sub">手机深度证据显微镜（50%） ⇄ 圆屏手表防谣哨兵 &amp; 1 秒元认知介入器（50%）</div>
+      </div>
+    </div>
+
+    <div class="topbar-right">
+      <div class="pill" id="wsStatusPill">
+        <span class="dot pulse" id="wsDot"></span>
+        <span id="wsText">跨端实时同步</span>
+      </div>
+      <div class="pill" id="engineBadge">
+        <span>🧠</span>
+        <span id="engineModeText">MAR 引擎就绪</span>
+      </div>
+      <div class="pill" title="Android / Wear OS 真机或模拟器绑定同一后端">
+        <span>🔑 配对：</span>
+        <code id="pairingCodeBadge" style="font-family:var(--font-mono);color:#7dd3fc;">demo / ...</code>
+      </div>
+      <button class="btn primary" id="openConfigBtn">⚙ 配置 DeepSeek API</button>
+    </div>
+  </header>
+
+  <!-- ONE-CLICK COMPETITION SCENARIO STRIP -->
+  <section class="scenario-bar" id="scenarioBar">
+    <span class="scenario-label">🎬 答辩演示剧本：</span>
+    <span style="font-size:12px;color:var(--text-sub);">加载预置日常多模态场景…</span>
+  </section>
+
+  <!-- MAIN 3-COLUMN STAGE -->
+  <main class="stage">
+    <!-- COLUMN 1: FLAGSHIP ANDROID PHONE -->
+    <section class="device-col">
+      <div class="device-col-header">
+        <div class="device-col-title">📱 Android 旗舰手机端</div>
+        <span class="weight-pill">深度证据显微镜 · 50%</span>
+      </div>
+
+      <div class="phone-chassis">
+        <div class="phone-screen">
+          <div class="phone-statusbar">
+            <span id="phoneClock">22:30</span>
+            <div class="dynamic-island" id="dynamicIsland">
+              <span class="island-lens"></span>
+              <span class="island-text" id="islandText">MAR 辩论中</span>
+            </div>
+            <span style="font-size:11px;display:flex;gap:5px;align-items:center;">5G ▮▮▮ 96%</span>
+          </div>
+
+          <div class="phone-body" id="phoneBody">
+            <!-- Dynamically rendered by app.js -->
+          </div>
+
+          <nav class="phone-tabbar">
+            <button class="p-tab active" data-tab="feed">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L3 7v6c0 5 3.8 9.7 9 11 5.2-1.3 9-6 9-11V7l-9-5z"/></svg>
+              <span>核验动态</span>
+            </button>
+            <button class="p-tab" data-tab="compose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+              <span>图文采集</span>
+            </button>
+            <button class="p-tab" data-tab="detail">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+              <span>证据详情</span>
+            </button>
+            <div class="phone-home-indicator"></div>
+          </nav>
+        </div>
+      </div>
+
+      <p class="device-caption">
+        承担图文采集、ELA 取证对比、MAR 三轮正反辩论剧场、权威外链溯源与 V1→V2 版本对照。
+      </p>
+    </section>
+
+    <!-- COLUMN 2: FLAGSHIP CIRCULAR SMARTWATCH -->
+    <section class="device-col">
+      <div class="device-col-header">
+        <div class="device-col-title">⌚ Wear OS 圆屏手表端</div>
+        <span class="weight-pill watch">首核入口 &amp; 元认知控台 · 50%</span>
+      </div>
+
+      <div class="watch-stage">
+        <div class="watch-strap top"></div>
+        <div class="watch-chassis" id="watchChassis">
+          <div class="watch-crown" id="watchCrown" title="按下表冠返回表盘主场"></div>
+          <div class="watch-side-btn" id="watchSideBtn" title="侧键切换腕上实时哨兵"></div>
+
+          <div class="watch-bezel-inner">
+            <div class="watch-glass-glare"></div>
+            <!-- Animated circular edge progress & alert halo -->
+            <svg class="watch-ring-svg" viewBox="0 0 302 302">
+              <defs>
+                <linearGradient id="ringGradSafe" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#10b981"/>
+                  <stop offset="100%" stop-color="#38bdf8"/>
+                </linearGradient>
+                <linearGradient id="ringGradCaution" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f59e0b"/>
+                  <stop offset="100%" stop-color="#fde047"/>
+                </linearGradient>
+                <linearGradient id="ringGradDanger" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f43f5e"/>
+                  <stop offset="100%" stop-color="#fb923c"/>
+                </linearGradient>
+              </defs>
+              <circle cx="151" cy="151" r="144" fill="none" stroke="rgba(148,163,184,0.14)" stroke-width="5.5"/>
+              <circle id="watchArc" cx="151" cy="151" r="144" fill="none"
+                stroke="url(#ringGradSafe)" stroke-width="6" stroke-linecap="round"
+                stroke-dasharray="904.78" stroke-dashoffset="0"
+                transform="rotate(-90 151 151)" style="transition: stroke-dashoffset 0.45s ease, stroke 0.3s ease;" />
+            </svg>
+
+            <div class="watch-content">
+              <div class="watch-clock-top">
+                <span id="watchClock">22:30</span>
+                <span>·</span>
+                <span id="watchConnTag" style="color:#6ee7b7;">知域守护</span>
+              </div>
+
+              <div class="watch-main-area" id="watchMain">
+                <!-- Dynamically rendered by app.js -->
+              </div>
+
+              <div class="watch-nav-dots">
+                <button class="w-nav-pill active" data-wpage="home">表盘首核</button>
+                <button class="w-nav-pill" data-wpage="sentinel">哨兵介入</button>
+                <button class="w-nav-pill" data-wpage="queue">动态</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="watch-strap bottom"></div>
+      </div>
+
+      <!-- Watch daily simulation helper (voice & offline resilience) -->
+      <div class="watch-controls-below">
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span style="font-size:12px;font-weight:700;color:#6ee7b7;">⌚ 腕上现场交互模拟</span>
+          <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-sub);cursor:pointer;">
+            <input type="checkbox" id="watchOfflineToggle" />
+            <span>模拟飞行模式（离线队列）</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input class="p-input" id="watchQuickVoiceInput" placeholder="口述一条现场听闻，直接由手表独立发起核验…" style="padding:7px 9px;font-size:11.5px;" />
+          <button class="btn primary sm" id="watchQuickVoiceBtn" style="white-space:nowrap;">抬腕核验</button>
+        </div>
+        <div id="watchPendingBox" style="display:none;font-size:11px;color:#fbbf24;background:rgba(245,158,11,0.12);padding:7px 9px;border-radius:10px;border:1px solid rgba(245,158,11,0.3);"></div>
+      </div>
+
+      <p class="device-caption">
+        无手机态抬腕语音首核 + 浏览态零打断弧形防谣护栏 + 辩论僵局 1 秒芯片微决策介入（全程免表盘打字）。
+      </p>
+    </section>
+
+    <!-- COLUMN 3: MAR MULTI-AGENT BRAIN CONSOLE -->
+    <section class="brain-column">
+      <!-- Live MAR Paper Pipeline -->
+      <div class="panel">
+        <div class="panel-head">
+          <div class="panel-title">🧬 MAR 元认知多智能体推理流水线（论文 Fig.2 实时可视化）</div>
+          <span class="badge info" id="brainVersionBadge">等待事件</span>
+        </div>
+
+        <div class="mar-pipeline" id="marPipeline">
+          <div class="pipe-node" data-stage="domain">
+            <div class="pipe-num">01 · §4.2.1</div>
+            <div class="pipe-name">领域专家画像</div>
+            <div class="pipe-sub">伪标签 → Persona</div>
+          </div>
+          <div class="pipe-node" data-stage="visual">
+            <div class="pipe-num">02 · §4.3.2</div>
+            <div class="pipe-name">视觉取证溯图</div>
+            <div class="pipe-sub">OCR · ELA · pHash</div>
+          </div>
+          <div class="pipe-node" data-stage="route">
+            <div class="pipe-num">03 · §4.2.2</div>
+            <div class="pipe-name">Routing 路由</div>
+            <div class="pipe-sub">D_r 阈值门控</div>
+          </div>
+          <div class="pipe-node" data-stage="retrieve">
+            <div class="pipe-num">04 · §4.3.1</div>
+            <div class="pipe-name">双阶段事实验证</div>
+            <div class="pipe-sub">粗排 → 精排过滤</div>
+          </div>
+          <div class="pipe-node" data-stage="debate">
+            <div class="pipe-num">05 · §4.4</div>
+            <div class="pipe-name">元认知辩论</div>
+            <div class="pipe-sub">Draft·Critique·Refine</div>
+          </div>
+          <div class="pipe-node" data-stage="decide">
+            <div class="pipe-num">06 · §4.5</div>
+            <div class="pipe-name">三维裁决+腕控</div>
+            <div class="pipe-sub">文/图/跨模态+芯片</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic MAR Content Panel -->
+      <div id="brainDetailContainer" style="display:flex;flex-direction:column;gap:14px;">
+        <div class="panel" style="text-align:center;padding:38px 20px;">
+          <div style="font-size:28px;margin-bottom:8px;">✨</div>
+          <div style="font-size:15px;font-weight:700;">点击上方任一「答辩演示剧本」或直接操作左侧手机 / 中间手表</div>
+          <p style="font-size:12.5px;color:var(--text-sub);margin-top:8px;line-height:1.7;">
+            推荐先体验 <strong style="color:#7dd3fc;">① 布莱顿海滩乐高龙（论文 Fig.3 经典反转）</strong>：<br/>
+            手机发起图文核验 → V1 发现室内图与海滩文字落差 → 手表弹出 <strong>「带回家后补拍」</strong> 1 秒芯片 → 轻触即触发 V2 增量元认知辩论并实时双端反转！
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- DEEPSEEK / MAR API CONFIG MODAL -->
+  <div class="modal-backdrop" id="configModal">
+    <div class="modal">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <h3 style="font-size:16px;font-weight:800;">⚙ MAR 推理引擎配置（原生支持 DeepSeek API）</h3>
+        <button class="btn sm" id="closeConfigBtn">✕</button>
+      </div>
+      <p style="font-size:12px;color:var(--text-sub);margin-top:6px;line-height:1.55;">
+        填入你的 DeepSeek API Key 后，手机端、手表端（含真实 Android / Wear OS 模拟器 APK）与本展示台将即时切换为 <strong>DeepSeek 实时多智能体 MAR 辩论</strong>；图像自动通过本地 RapidOCR + ELA + pHash 视觉取证桥接。密钥仅保存在本机 <code>.env.local</code>，绝不上传至前端代码或仓库。
+      </p>
+
+      <div class="field">
+        <label>DeepSeek / OpenAI 兼容 API Key</label>
+        <input class="p-input" id="cfgApiKey" type="password" placeholder="sk-...（留空保持当前配置或切回本地混合模式）" />
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:10px;">
+        <div class="field">
+          <label>Base URL</label>
+          <input class="p-input" id="cfgBaseUrl" value="https://api.deepseek.com/v1" />
+        </div>
+        <div class="field">
+          <label>模型名称</label>
+          <input class="p-input" id="cfgModel" value="deepseek-chat" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);cursor:pointer;">
+          <input type="checkbox" id="cfgWebSearch" checked />
+          <span>启用联网外部事实验证（Wikipedia）</span>
+        </label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text);cursor:pointer;">
+          <input type="checkbox" id="cfgPersist" checked />
+          <span>保存到本机 .env.local</span>
+        </label>
+      </div>
+
+      <div id="cfgStatusMsg" style="margin-top:12px;font-size:12px;color:#7dd3fc;min-height:18px;"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px;">
+        <button class="btn" id="testConfigBtn">🔌 测试连通性</button>
+        <button class="btn primary" id="saveConfigBtn">保存并启用</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,196 @@
+openapi: 3.1.0
+info:
+  title: 知域 ZhiYu 跨终端可信信息感知系统 API
+  version: 1.1.0
+  description: |
+    面向第二十届全国大学生软件创新大赛（赛题二：AI融入日常）的统一跨端接口契约。
+    封装 KDD 2026 论文 MAR (Metacognitive Agentic Reasoning) 多智能体框架，支撑 Android 手机端、
+    Wear OS 圆屏手表端与桌面双端展示台通过统一 REST + WebSocket 实时协同。
+servers:
+  - url: http://127.0.0.1:18765/api/v1
+    description: 本机开发与演示服务
+  - url: http://10.0.2.2:18765/api/v1
+    description: Android / Wear OS 模拟器访问宿主机地址
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    InputItem:
+      type: object
+      required: [type]
+      properties:
+        type:
+          type: string
+          enum: [text, image, voice_text, watch_chip]
+        text:
+          type: string
+        asset_id:
+          type: string
+        chip_label:
+          type: string
+        source:
+          type: string
+        captured_at:
+          type: string
+          format: date-time
+    WatchPromptChip:
+      type: object
+      properties:
+        chip_id: { type: string }
+        label: { type: string, description: "圆屏 1 秒轻触短标签（≤7字）" }
+        payload: { type: string, description: "点击后提交至后端的补充情境陈述" }
+        action_type: { type: string, enum: [evidence, deep_recheck] }
+        hint: { type: string }
+    VerificationResult:
+      type: object
+      properties:
+        schema_version: { type: string, example: "1.1" }
+        event_id: { type: string }
+        version: { type: integer }
+        engine: { type: string, example: "deepseek-mar-live" }
+        verdict: { type: string, enum: [supported, contradicted, insufficient_evidence] }
+        distortion_type: { type: [string, "null"], enum: [none, text, image, cross_modal, null] }
+        evidence_sufficiency: { type: string, enum: [low, medium, high] }
+        summary: { type: string }
+        watch_headline: { type: string }
+        watch_brief: { type: string }
+        watch_alert_level: { type: string, enum: [safe, caution, danger] }
+        dimensions:
+          type: object
+          properties:
+            text: { type: string }
+            image: { type: string }
+            consistency: { type: string }
+        evidence:
+          type: array
+          items:
+            type: object
+            properties:
+              evidence_id: { type: string }
+              title: { type: string }
+              source_url: { type: [string, "null"] }
+              excerpt: { type: string }
+              relation: { type: string, enum: [supports, refutes, context] }
+              retrieved_at: { type: string }
+        watch_prompts:
+          type: array
+          items: { $ref: "#/components/schemas/WatchPromptChip" }
+        mar_trace:
+          type: object
+          description: "MAR 完整元认知辩论轨迹（领域画像、Routing 路由、Believer/Skeptic 三阶段辩论、STM/LTM 双记忆、五维可解释性）"
+        visual_forensics:
+          type: object
+          description: "物理取证结果（RapidOCR、ELA 压缩误差热力图、pHash 感知哈希与反向搜图命中）"
+        version_diff:
+          type: object
+          description: "跨端增量补证前后的结论演进 Diff"
+paths:
+  /health:
+    get:
+      summary: 服务健康与 MAR 引擎运行态探测
+      responses:
+        "200": { description: 服务正常 }
+  /auth/token:
+    post:
+      summary: 账号配对登录获取 Bearer Token
+      responses:
+        "200": { description: 返回 access_token }
+        "401": { description: 账号或配对码错误 }
+  /devices:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: 查询当前用户已绑定的手机与手表列表
+      responses:
+        "200": { description: 设备列表 }
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 注册手机或手表终端
+      responses:
+        "201": { description: 返回 device_id }
+  /assets:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 上传 PNG/JPEG 图像素材（≤10MB）
+      responses:
+        "201": { description: 返回 asset_id 与 SHA-256 }
+  /assets/{asset_id}:
+    get:
+      summary: 获取原图素材
+      responses:
+        "200": { description: 图像二进制流 }
+  /assets/ela/{filename}:
+    get:
+      summary: 获取 ELA 压缩误差篡改取证热力图
+      responses:
+        "200": { description: PNG 热力图 }
+  /presets:
+    get:
+      summary: 获取 6 套日常多模态演示场景
+      responses:
+        "200": { description: 场景清单 }
+  /presets/{case_id}/launch:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 一键以指定终端（手机/手表）发起预置日常场景核验
+      responses:
+        "202": { description: 已受理异步核验任务 }
+  /events:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: 获取跨端核验事件历史列表
+      responses:
+        "200": { description: 事件列表 }
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 创建事件并异步触发 V1 MAR 多智能体核验（幂等）
+      responses:
+        "202": { description: 已受理，返回 event_id / task_id / version }
+        "409": { description: 同一 client_event_id 内容冲突 }
+  /events/{event_id}:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: 获取事件详情、完整 MAR 轨迹、视觉取证与版本历史
+      responses:
+        "200": { description: 事件详情 }
+    delete:
+      security: [{ BearerAuth: [] }]
+      summary: 按隐私规范删除用户自己的事件记录
+      responses:
+        "200": { description: 已删除 }
+  /events/{event_id}/evidence:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 追加跨端证据（如手表 1 秒元认知芯片或语音补证），原子递增版本并触发增量复核
+      responses:
+        "202": { description: 已受理新版本核验 }
+  /events/{event_id}/recheck:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 保留所有既有证据触发 fast/deep 重新核验
+      responses:
+        "202": { description: 已受理复核任务 }
+  /tasks/{task_id}:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: 查询异步任务实时阶段（prepare/retrieve/debate/finalize）与结果
+      responses:
+        "200": { description: 任务状态 }
+  /config/mar:
+    get:
+      security: [{ BearerAuth: [] }]
+      summary: 查看脱敏后的 MAR 推理引擎配置
+      responses:
+        "200": { description: 当前引擎配置 }
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 动态配置 DeepSeek API Key / 模型 / 联网检索开关
+      responses:
+        "200": { description: 配置更新成功 }
+  /config/mar/test:
+    post:
+      security: [{ BearerAuth: [] }]
+      summary: 测试 DeepSeek / OpenAI 兼容端点连通性
+      responses:
+        "200": { description: 连通测试结果 }
