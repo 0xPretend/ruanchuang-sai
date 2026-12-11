@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 from contextlib import asynccontextmanager
 import json
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Set
 
 from openai import OpenAI
 from starlette.applications import Starlette
+from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -24,6 +27,7 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
+from backend.discovery import LanDiscoveryResponder, build_discovery_payload
 from backend.store import ApiProblem, ZhiYuStore, uid
 from engine.config import get_config, update_runtime_config
 
@@ -100,9 +104,53 @@ def _load_presets() -> List[Dict[str, Any]]:
     return items
 
 
-def create_app(state_dir: Path | None = None) -> Starlette:
+def _get_process_memory_mb() -> float:
+    """Cross-platform process RSS memory probe without requiring heavy external deps."""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            pmc = PROCESS_MEMORY_COUNTERS()
+            pmc.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+            k32 = ctypes.windll.kernel32
+            k32.GetCurrentProcess.restype = wintypes.HANDLE
+            handle = k32.GetCurrentProcess()
+            fn = getattr(k32, "K32GetProcessMemoryInfo", None) or ctypes.windll.psapi.GetProcessMemoryInfo
+            fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESS_MEMORY_COUNTERS), wintypes.DWORD]
+            fn.restype = wintypes.BOOL
+            if fn(handle, ctypes.byref(pmc), pmc.cb):
+                return round(pmc.WorkingSetSize / (1024 * 1024), 2)
+        else:
+            import resource
+
+            rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            return round(rss / 1024.0, 2)
+    except Exception:
+        pass
+    return 0.0
+
+
+def create_app(state_dir: Path | None = None, discovery_port: int | None = None) -> Starlette:
     hub = WebSocketHub()
     store = ZhiYuStore(state_dir or STATE_DIR, on_broadcast=hub.broadcast_threadsafe)
+    api_port = int(os.environ.get("ZHIYU_PORT", "18765"))
+    discovery = LanDiscoveryResponder(api_port=api_port, discovery_port=discovery_port)
+    http_latencies_ms: "deque[float]" = deque(maxlen=500)
 
     def _authed_user(request: Request) -> str:
         return store.verify_token(_extract_bearer(request))
@@ -126,8 +174,36 @@ def create_app(state_dir: Path | None = None) -> Starlette:
                 "model": cfg.model if cfg.has_live_llm else "MAR-Hybrid-Local-v2",
                 "has_live_llm": cfg.has_live_llm,
                 "pairing_user": "demo",
+                "discovery_udp_port": discovery.bound_port or discovery.requested_port,
             }
         )
+
+    async def discovery_endpoint(request: Request) -> Response:
+        cfg = get_config()
+        payload = build_discovery_payload(
+            api_port=api_port,
+            discovery_port=discovery.bound_port or discovery.requested_port,
+            engine_mode=cfg.engine_mode,
+        )
+        payload["udp_responder_active"] = discovery.active
+        payload["udp_requests_served"] = discovery.requests_served
+        return _ok(payload)
+
+    async def metrics_endpoint(request: Request) -> Response:
+        lats = sorted(http_latencies_ms)
+        n = len(lats)
+        rest_stats = {
+            "samples": n,
+            "mean_ms": round(sum(lats) / n, 2) if n else 0.0,
+            "p50_ms": lats[n // 2] if n else 0.0,
+            "p95_ms": lats[min(n - 1, int(n * 0.95))] if n else 0.0,
+        }
+        snap = store.get_performance_snapshot()
+        snap["rest_api_latency"] = rest_stats
+        snap["process_rss_mb"] = _get_process_memory_mb()
+        snap["ws_active_clients"] = len(hub.clients)
+        snap["udp_discovery_active"] = discovery.active
+        return _ok(snap)
 
     async def auth_token(request: Request) -> Response:
         body = await _read_json(request)
@@ -319,14 +395,18 @@ def create_app(state_dir: Path | None = None) -> Starlette:
     @asynccontextmanager
     async def lifespan(_app: Starlette):
         hub.bind_loop(asyncio.get_running_loop())
+        discovery.start()
         try:
             yield
         finally:
+            discovery.stop()
             store.shutdown()
 
     routes = [
         Route("/", web_index, methods=["GET"]),
         Route("/api/v1/health", health, methods=["GET"]),
+        Route("/api/v1/discovery", discovery_endpoint, methods=["GET"]),
+        Route("/api/v1/metrics", metrics_endpoint, methods=["GET"]),
         Route("/api/v1/auth/token", auth_token, methods=["POST"]),
         Route("/api/v1/auth/showcase", auth_showcase, methods=["POST"]),
         Route("/api/v1/devices", devices_endpoint, methods=["GET", "POST"]),
@@ -354,6 +434,18 @@ def create_app(state_dir: Path | None = None) -> Starlette:
         exception_handlers={ApiProblem: api_exception_handler},
         lifespan=lifespan,
     )
+
+    async def timing_middleware(request: Request, call_next):
+        t0 = time.perf_counter()
+        response = await call_next(request)
+        dt_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+        if request.url.path.startswith("/api/v1") and request.url.path != "/api/v1/metrics":
+            http_latencies_ms.append(dt_ms)
+        response.headers["X-Process-Time-Ms"] = str(dt_ms)
+        return response
+
+    app.add_middleware(BaseHTTPMiddleware, dispatch=timing_middleware)
+
     app.add_middleware(
         CORSMiddleware,
         allow_origins=["*"],
@@ -362,6 +454,7 @@ def create_app(state_dir: Path | None = None) -> Starlette:
     )
     app.state.store = store
     app.state.hub = hub
+    app.state.discovery = discovery
     return app
 
 

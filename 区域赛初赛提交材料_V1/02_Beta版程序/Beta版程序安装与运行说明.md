@@ -2,7 +2,7 @@
 
 > **第二十届全国大学生软件创新大赛 · 赛题二：AI 融入日常**  
 > **软件名称**：知域 ZhiYu —— 基于 MAR 元认知多智能体推理的跨终端可信信息感知系统  
-> **当前版本**：Beta V1.0（已包含可运行双端签名 APK + 桌面三栏真机展示台 + 完整开源后端与 MAR 引擎源代码）
+> **当前版本**：Beta V1.1.0（已包含可运行双端签名 APK + 局域网 UDP 零配置自动发现 + 穿戴传感动作融合 + 桌面三栏展示台 + 完整开源后端与性能剖析套件）
 
 ---
 
@@ -12,21 +12,21 @@
 02_Beta版程序/
 ├── Beta版程序安装与运行说明.md         # 本说明文档
 ├── 可运行程序/
-│   ├── zhiyu-phone.apk                # Android 手机端已签名安装包（API 28+, 2.36 MB）
-│   ├── zhiyu-watch.apk                # Wear OS 圆屏手表端已签名独立安装包（API 30+, 2.34 MB）
+│   ├── zhiyu-phone.apk                # Android 手机端已签名安装包（API 28+, 2.36 MB，支持一键局域网发现）
+│   ├── zhiyu-watch.apk                # Wear OS 圆屏手表端已签名独立安装包（API 30+, 2.35 MB，支持加速度传感与甩腕手势）
 │   └── 一键启动说明_Windows.txt        # 评委 30 秒快速体验指南
 ├── 源代码/
-│   └── zhiyu/                         # 完整脱敏源代码（已排除所有本地密钥、缓存与临时库）
-│       ├── engine/                    # MAR 多智能体核心引擎（领域画像、ELA/OCR/pHash、路由、辩论、三维裁决）
-│       ├── backend/                   # Starlette/Uvicorn 统一后端 + WebSocket Hub + SQLite 事件版本存储
+│   └── zhiyu/                         # 完整脱敏源代码（65 个文件，已排除所有本地密钥、缓存与临时库）
+│       ├── engine/                    # MAR 多智能体核心引擎（领域画像、SHA-256 LRU 缓存视觉取证、路由、辩论、三维裁决）
+│       ├── backend/                   # Starlette 统一后端 + UDP 18766 局域网发现 + WebSocket + SQLite WAL 存储
 │       ├── apps/mobile/               # Android 手机端 Kotlin 原生源码
-│       ├── apps/watch/                # Wear OS 圆屏手表端 Kotlin 原生源码（含 ReminderService）
-│       ├── protocol/                  # 手机与手表共享 API 协议客户端、主题绘制原语与离线幂等队列
+│       ├── apps/watch/                # Wear OS 圆屏手表端 Kotlin 原生源码（含加速度传感融合与 ReminderService）
+│       ├── protocol/                  # 手机与手表共享 API 客户端、UDP 自动发现客户端、绘制原语与离线幂等队列
 │       ├── web/                       # 桌面双端真机外壳展示台 & MAR 实时辩论大屏
-│       ├── contracts/openapi.yaml     # OpenAPI 3.1 正式接口契约
-│       ├── demo/                      # 6 套日常多模态测试样例、SHA-256 权威快照与双模拟器实测截图
-│       ├── tests/test_zhiyu.py        # 7 项端到端自动化测试套件
-│       ├── tools/                     # 离线 APK 构建签名脚本与双模拟器自动化验收脚本
+│       ├── contracts/openapi.yaml     # OpenAPI 3.1 (v1.2.0) 正式接口契约（17 个 REST 端点 + WS）
+│       ├── demo/                      # 6 套日常多模态样例、SHA-256 权威快照、性能基准数据与双模拟器实测截图
+│       ├── tests/test_zhiyu.py        # 11 项端到端自动化测试套件
+│       ├── tools/                     # 离线 APK 构建签名脚本、实机性能剖析调优脚本与双模拟器自动化验收脚本
 │       ├── start_zhiyu.py             # 一键启动器（后端 + Web 展示台 + 可选双模拟器）
 │       ├── start-zhiyu.cmd            # Windows 双击一键启动脚本
 │       ├── requirements.txt           # Python 依赖清单
@@ -92,17 +92,18 @@ pip install -r requirements.txt
 2. **快速绑定同一后端**：
    - 启动后端后，双端默认配对凭据为：账号 `demo`，配对码 `202688`。
    - **Android / Wear OS 模拟器**：服务端地址保持默认 `http://10.0.2.2:18765/api/v1`，点击「一键绑定」即可与桌面三栏大屏实时三端联动。
-   - **同一局域网真机**：使用 `uvicorn backend.app:app --host 0.0.0.0 --port 18765` 启动或通过 HTTPS 反向代理接入，在端侧填入对应地址配对（注：端侧安全策略要求非环回远程地址须使用 HTTPS，或通过 `adb reverse tcp:18765 tcp:18765` 映射至 `http://127.0.0.1:18765/api/v1` 直接 USB 真机联调）。
+   - **同一局域网真机（零配置发现）**：使用 `uvicorn backend.app:app --host 0.0.0.0 --port 18765` 启动后，在手机或手表配对页直接点击 **「📡 局域网自动发现」** 即可通过 UDP 18766 广播自动填入局域网服务地址（端侧支持本地环回与 RFC1918 私有局域网直连，同时对一切远程公网地址强制启用 HTTPS；亦支持 `adb reverse tcp:18765 tcp:18765` USB 联调）。
 
 ---
 
-## 五、自动化测试复现与验收验证
+## 五、自动化测试与实机性能剖析复现
 
-在 `源代码/zhiyu/` 目录下运行全量端到端自动化测试套件（离线确定性运行，不消耗任何外部 API 费用）：
+在 `源代码/zhiyu/` 目录下运行全量端到端自动化测试套件与性能剖析基准脚本（离线确定性运行，零外部 API 费用）：
 ```powershell
 python -m pytest tests/test_zhiyu.py -v
+python tools/benchmark_performance.py
 ```
-**预期结果**：全部 7 项测试 `PASSED`（覆盖鉴权防护、乐高龙跨端 V1→V2 反转、手表无手机健康首核、跨海大桥 ELA 热力图流式服务、地铁暴雨 pHash 旧图反搜、诺奖 SHA-256 校验 + 幂等 409 + V3 复核 + 隐私删除、以及 Web 展示台与 API Key 脱敏检查）。
+**预期结果**：全部 **11 项测试 `PASSED`**（覆盖鉴权防护、乐高龙跨端 V1→V2 反转、手表无手机健康首核、跨海大桥 ELA 热力图服务、地铁暴雨 pHash 旧图反搜、诺奖 SHA-256 + 幂等 409 + V3 复核 + 隐私删除、Web 展示台与 API Key 脱敏、UDP 局域网自动发现闭环、手表加速度传感情境融合、视觉取证 LRU 缓存 1319.8× 加速及 SQLite WAL 多线程并发稳定性）。
 
 ---
 

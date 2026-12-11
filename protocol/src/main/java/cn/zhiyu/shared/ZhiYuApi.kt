@@ -3,7 +3,10 @@ package cn.zhiyu.shared
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.URL
 import java.time.Instant
 import java.util.UUID
@@ -119,23 +122,74 @@ class ZhiYuClient(ctx: Context) {
         return JSONObject(text).get("data")
     }
 
+    private fun isLocalOrPrivateLanHost(host: String): Boolean {
+        val h = host.lowercase().trim()
+        if (h in listOf("10.0.2.2", "localhost", "127.0.0.1", "::1")) return true
+        if (h.startsWith("192.168.") || h.startsWith("10.")) return true
+        if (h.startsWith("172.")) {
+            val second = h.split(".").getOrNull(1)?.toIntOrNull() ?: return false
+            if (second in 16..31) return true
+        }
+        return false
+    }
+
+    fun discoverServer(timeoutMs: Int = 900, udpPort: Int = 18766): String {
+        // Phase 1: Zero-config UDP broadcast / emulator bridge discovery
+        runCatching {
+            DatagramSocket().use { sock ->
+                sock.broadcast = true
+                sock.soTimeout = timeoutMs
+                val req = "ZHIYU_DISCOVER_V1".toByteArray(Charsets.UTF_8)
+                for (target in listOf("255.255.255.255", "10.0.2.2")) {
+                    runCatching {
+                        sock.send(DatagramPacket(req, req.size, InetAddress.getByName(target), udpPort))
+                    }
+                }
+                val buf = ByteArray(2048)
+                val pkt = DatagramPacket(buf, buf.size)
+                sock.receive(pkt)
+                val ack = JSONObject(String(pkt.data, 0, pkt.length, Charsets.UTF_8))
+                if (ack.optString("magic") == "ZHIYU_DISCOVER_ACK_V1") {
+                    val senderIp = pkt.address?.hostAddress.orEmpty()
+                    val port = ack.optInt("api_port", 18765)
+                    val path = ack.optString("api_path", "/api/v1")
+                    if (senderIp.isNotBlank() && senderIp != "0.0.0.0") {
+                        return "http://$senderIp:$port$path"
+                    }
+                    return ack.optString("preferred_lan_base", "http://10.0.2.2:$port$path")
+                }
+            }
+        }
+        // Phase 2: Emulator / Loopback HTTP discovery probe fallback
+        for (candidate in listOf("http://10.0.2.2:18765/api/v1", "http://127.0.0.1:18765/api/v1")) {
+            val ok =
+                runCatching {
+                    val d = call("GET", "/discovery", null, candidate, "") as JSONObject
+                    d.optString("service").isNotBlank()
+                }.getOrDefault(false)
+            if (ok) return candidate
+        }
+        return base
+    }
+
     fun bind(root: String, user: String, password: String, kind: String) {
         val cleanRoot = root.trimEnd('/')
         val url = URL(cleanRoot)
         require(
             url.protocol == "https" ||
-                (url.protocol == "http" &&
-                    url.host in listOf("10.0.2.2", "localhost", "127.0.0.1"))
+                (url.protocol == "http" && isLocalOrPrivateLanHost(url.host))
         ) {
-            "远程服务地址需要 HTTPS"
+            "远程公网服务地址需要启用 HTTPS"
         }
         val auth =
             call("POST", "/auth/token", obj("username" to user, "password" to password), cleanRoot, "")
                 as JSONObject
         val access = auth.getString("access_token")
         val caps =
-            if (kind == "watch") JSONArray().put("voice_text").put("watch_chip").put("haptic")
-            else JSONArray().put("text").put("image").put("share")
+            if (kind == "watch")
+                JSONArray().put("voice_text").put("watch_chip").put("haptic").put("motion_sensor").put("lan_discovery")
+            else
+                JSONArray().put("text").put("image").put("share").put("ela_microscope").put("lan_discovery")
         val dev =
             call(
                 "POST",
@@ -213,6 +267,7 @@ class ZhiYuClient(ctx: Context) {
         kind: String = "text",
         source: String = "watch_input",
         chipLabel: String? = null,
+        ambientContext: JSONObject? = null,
     ): JSONObject =
         obj(
             "type" to kind,
@@ -221,6 +276,7 @@ class ZhiYuClient(ctx: Context) {
             "captured_at" to Instant.now().toString(),
         ).apply {
             if (!chipLabel.isNullOrBlank()) put("chip_label", chipLabel)
+            if (ambientContext != null) put("ambient_context", ambientContext)
         }
 
     fun uploadImage(bytes: ByteArray, mime: String = "image/png", filename: String = "capture.png"): String {

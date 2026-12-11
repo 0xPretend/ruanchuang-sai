@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import deque
 import concurrent.futures
 import hashlib
 import hmac
@@ -9,12 +10,14 @@ import json
 import secrets
 import sqlite3
 import threading
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
 from engine.mar_engine import MAREngine, VerificationRequest
+from engine.visual_forensics import get_forensics_cache_stats
 
 
 def uid() -> str:
@@ -62,11 +65,16 @@ class ZhiYuStore:
         self.pairing_code = code_file.read_text(encoding="ascii").strip() or "202688"
 
         self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="mar-worker")
+        self._task_latencies_ms: "deque[float]" = deque(maxlen=200)
+        self._journal_mode: str = "WAL"
         self._init_db()
 
     def db(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path, timeout=15)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA temp_store=MEMORY;")
         return conn
 
     def _init_db(self) -> None:
@@ -125,8 +133,14 @@ class ZhiYuStore:
                     response TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+                CREATE INDEX IF NOT EXISTS idx_events_user_updated ON events(username, updated_at DESC);
+                CREATE INDEX IF NOT EXISTS idx_tasks_event_ver ON tasks(event_id, version ASC);
+                CREATE INDEX IF NOT EXISTS idx_devices_user ON devices(username);
                 """
             )
+            jm = conn.execute("PRAGMA journal_mode;").fetchone()
+            if jm:
+                self._journal_mode = str(jm[0]).upper()
             pending = [
                 r["id"]
                 for r in conn.execute("SELECT id FROM tasks WHERE status IN ('queued', 'running')")
@@ -366,6 +380,15 @@ class ZhiYuStore:
                     entry["asset_id"] = aid
                 else:
                     raise ApiProblem(400, "INVALID_INPUT", f"不支持的输入类型: {kind}")
+
+                amb = item.get("ambient_context")
+                if isinstance(amb, dict) and amb:
+                    entry["ambient_context"] = {
+                        "motion_state": str(amb.get("motion_state", "stationary"))[:24],
+                        "linear_accel_mps2": float(amb.get("linear_accel_mps2", 0.0) or 0.0),
+                        "gesture_triggered": bool(amb.get("gesture_triggered", False)),
+                        "interaction_modality": str(amb.get("interaction_modality", kind))[:24],
+                    }
                 inputs.append(entry)
 
             task_id = uid()
@@ -465,7 +488,9 @@ class ZhiYuStore:
                 previous_result=previous_result,
                 mode=task["mode"],
             )
+            t_task0 = time.perf_counter()
             result = self.engine.verify(req, on_progress=on_progress)
+            self._task_latencies_ms.append(round((time.perf_counter() - t_task0) * 1000.0, 2))
             status = "completed"
             phase = "finalize"
             progress = 100
@@ -633,6 +658,27 @@ class ZhiYuStore:
                 "detail": row["detail"],
                 "result": json.loads(row["result"]) if row["result"] else None,
             }
+
+    def get_performance_snapshot(self) -> Dict[str, Any]:
+        lats = sorted(self._task_latencies_ms)
+        n = len(lats)
+        task_stats = {
+            "completed_samples": n,
+            "mean_ms": round(sum(lats) / n, 2) if n else 0.0,
+            "p50_ms": lats[n // 2] if n else 0.0,
+            "p95_ms": lats[min(n - 1, int(n * 0.95))] if n else 0.0,
+        }
+        with self.db() as conn:
+            ev_count = conn.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+            task_count = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
+            dev_count = conn.execute("SELECT COUNT(*) FROM devices").fetchone()[0]
+        return {
+            "sqlite_journal_mode": self._journal_mode,
+            "worker_threads": 4,
+            "counts": {"events": ev_count, "tasks": task_count, "devices": dev_count},
+            "mar_task_latency": task_stats,
+            "forensics_cache": get_forensics_cache_stats(),
+        }
 
     def shutdown(self) -> None:
         self.pool.shutdown(wait=False)

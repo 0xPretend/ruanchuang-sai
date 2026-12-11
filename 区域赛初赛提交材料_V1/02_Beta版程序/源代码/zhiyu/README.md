@@ -12,14 +12,15 @@
 | 终端 | 权重与定位 | 不可替代的日常主场 |
 | --- | --- | --- |
 | **Android 手机端** | **50% · 深度证据显微镜 & 辩论剧场** | 图文深度采集（支持系统 `ACTION_SEND` 分享、图卡与本地上传）、**原图 vs ELA 压缩误差篡改热力图切换**、MAR 三轮 Believer vs Skeptic（`Draft → Self-Critique → Refine`）元认知辩论可视化、权威溯源外链与 **V1→V2 版本演进 Diff 对照** |
-| **Wear OS 圆屏手表端** | **50% · 全天候防谣护盾 & 1 秒元认知控台** | ① **无手机态独立首核入口**：聚餐/通勤不便掏手机时，抬腕轻点中央声波球一键语音口述发起核验；<br>② **浏览态零打断哨兵**：手机继续刷微信/短视频，手表沿圆屏边缘以**自绘弧形光环**同步 MAR 推理进度，遇高危伪造立即触发**分级震动 + 珊瑚红「暂缓转发」护栏**；<br>③ **辩论僵局 1 秒元认知介入（核心亮点）**：当 MAR 的 `Self-Critique` 或 `Routing Agent` 发现上下文缺口时，手表直接推送 **2~3 个大触控圆角芯片**（如 `⚡ 带回家后补拍`、`⚡ 教务网无公告`），**全程免表盘打字**，轻触 1 秒即可将人类现场语境注入 `STM/LTM` 记忆并反转双端结论 |
+| **Wear OS 圆屏手表端** | **50% · 全天候防谣护盾 & 1 秒元认知控台** | ① **无手机态独立首核入口**：聚餐/通勤不便掏手机时，抬腕轻点中央声波球或**双甩腕手势（加速度传感器触发）**即刻发起语音核验；<br>② **传感情境感知与零打断哨兵**：融合 `TYPE_ACCELEROMETER` 实时识别静坐/步行通勤状态并动态切换呈现策略，沿圆屏边缘以**自绘弧形光环**同步 MAR 推理进度，遇高危伪造立即触发**分级震动 + 珊瑚红「暂缓转发」护栏**；<br>③ **辩论僵局 1 秒元认知介入（核心亮点）**：当 MAR 的 `Self-Critique` 或 `Routing Agent` 发现上下文缺口时，手表直接推送 **2~3 个大触控圆角芯片**（如 `⚡ 带回家后补拍`、`⚡ 教务网无公告`），**全程免表盘打字**，轻触 1 秒即可将人类现场语境注入 `STM/LTM` 记忆并反转双端结论 |
 
 ---
 
 ## 二、MAR 论文技术完整封装（`engine/`）
 
 - **领域角色生成（§4.2.1）**：Pseudo-Label Agent 提取 ≤3 个中文日常领域标签，合成多学科核查专家画像 $P_i$。
-- **视觉取证与反图桥接（§4.3.2 + 工程创新）**：集成 **RapidOCR 文字提取** + **8×6 分块 ELA（Error Level Analysis）局部压缩误差热力图** + **64 位感知哈希（pHash/dHash）汉明距离反向搜图**，即使接入纯文本 **DeepSeek API** 也能稳定完成全链路多模态视觉取证。
+- **视觉取证与反图桥接（§4.3.2 + 工程创新）**：集成 **RapidOCR 文字提取** + **8×6 分块 ELA（Error Level Analysis）局部压缩误差热力图** + **64 位感知哈希（pHash/dHash）汉明距离反向搜图**，并配备 **SHA-256 内容寻址 LRU 取证缓存**（使 V1→V2 跨端补证反转跳过重复 OCR/ELA 推理，耗时降至毫秒级）。
+- **零配置局域网设备发现与传感融合协同**：内置 UDP 广播自动发现应答器（`backend/discovery.py` + `/api/v1/discovery`），手机与手表配对页支持一键自动发现局域网/模拟器服务地址；手表端融合加速度传感器持续感知运动姿态与甩腕动作，自动关联情境元数据（`ambient_context`）。
 - **动态路由与双阶段事实验证（§4.2.2 & §4.3.1）**：Routing Agent 计算置信分 $D_r$ 门控决策 `SEARCH` vs `INTERNAL`；检索阶段结合权威验证快照（含 SHA-256 校验）与实时 Wikipedia 公开检索，执行余弦相似度粗排 + LLM 精排打分，严格隔离外部网页不可信指令。
 - **三阶段元认知辩论与双记忆（§4.4）**：Believer 正方 vs Skeptic 反方逐轮开展 `Draft → Self-Critique → Refine`，并递归更新短期记忆 `STM` 与长期记忆 `LTM`。
 - **三维归因、保守拒判与跨端融合（§4.5 + 团队新增）**：文本/图像/图文一致性三智能体协同输出 4 分类归因；缺少决定性依据或跨端线索自相矛盾时严格保守拒判（`insufficient_evidence`），不编造概率与链接。
@@ -76,9 +77,17 @@ zhiyu/
 └── tools/          # 离线 APK 构建脚本与双模拟器自动化验收脚本
 ```
 
-- 运行自动化测试：`python -m pytest tests/test_zhiyu.py -v`
+- 运行端到端自动化测试（11 项全覆盖）：`python -m pytest tests/test_zhiyu.py -v`
+- 运行实机性能剖析与调优基准测试：`python tools/benchmark_performance.py`
 - 重新编译签名双端 APK：`python tools/build_apks.py phone watch`
 - 运行双模拟器全流程验收并重新截屏：`python tools/verify_emulators.py`
+
+### 核心软件工程设计模式与质量架构
+- **Strategy 策略模式**：在线 DeepSeek 引擎（`deepseek-mar-live`）与本地混合引擎（`mar-hybrid-local`）无缝切换，以及 `fast(1轮)/default(2轮)/deep(3轮)` 分级推理策略。
+- **State / Event-Versioned 状态演进模式**：`V1 → V2 → Vn` 跨端增量证据状态机，确保多端乱序与离线补证不丢数据、不覆盖新版本。
+- **Facade + Flyweight/LRU Cache 外观与内容寻址缓存模式**：`visual_forensics.py` 统一封装 OCR/ELA/dHash，并通过 SHA-256 内容寻址缓存消除 V1→V2 重复视觉计算。
+- **Observer / Pub-Sub 观察者模式**：`WebSocketHub` 跨线程安全广播流式进度与震动等级，结合 UDP 广播应答器实现零配置设备自动发现。
+- **Repository + Idempotent Unit-of-Work 仓储与幂等防重模式**：SQLite WAL 模式 + 复合索引 + `writes` 表请求指纹校验，同键幂等返回、异体 409 拦截。
 
 ---
 

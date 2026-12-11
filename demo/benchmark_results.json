@@ -1,0 +1,68 @@
+{
+  "hardware": {
+    "cpu": "AMD Ryzen 7 8745H with Radeon 780M Graphics",
+    "logical_cores": 16,
+    "ram_gb": 15.3,
+    "os": "Microsoft Windows 11 家庭版 中文版 (AMD64)",
+    "python": "3.12.10",
+    "mobile_target": "Android 11 (API 30, 1080x2400) · zhiyu-phone.apk",
+    "watch_target": "Wear OS 13 (API 33, 384x384 Circular AMOLED) · zhiyu-watch.apk"
+  },
+  "visual_forensics_tuning": {
+    "uncached_mean_ms": 448.74,
+    "cached_mean_ms": 0.34,
+    "speedup_factor": 1319.8,
+    "latency_reduction_pct": 99.92
+  },
+  "sqlite_tuning": {
+    "operations": 160,
+    "delete_journal_ms": 312.92,
+    "wal_indexed_ms": 5.99,
+    "speedup_factor": 52.24,
+    "latency_reduction_pct": 98.1
+  },
+  "api_and_pipeline": {
+    "endpoints": {
+      "GET /health": {
+        "mean_ms": 0.57,
+        "p50_ms": 0.56,
+        "p95_ms": 0.9
+      },
+      "GET /discovery": {
+        "mean_ms": 1.1,
+        "p50_ms": 1.0,
+        "p95_ms": 1.62
+      },
+      "GET /presets": {
+        "mean_ms": 0.84,
+        "p50_ms": 0.8,
+        "p95_ms": 1.18
+      },
+      "GET /events": {
+        "mean_ms": 2.04,
+        "p50_ms": 1.97,
+        "p95_ms": 2.92
+      }
+    },
+    "mar_scenarios_ms": {
+      "watch_voice_fast_v1_ms": 20.47,
+      "phone_multimodal_v1_cold_ms": 259.51,
+      "watch_chip_v2_cached_reversal_ms": 19.35
+    },
+    "concurrency_16_threads": {
+      "total_requests": 120,
+      "error_rate_pct": 0.0,
+      "throughput_rps": 478.8,
+      "p50_ms": 27.21,
+      "p95_ms": 60.09
+    },
+    "memory_rss_mb": {
+      "baseline_mb": 149.03,
+      "peak_under_load_mb": 152.66
+    },
+    "apk_footprint_mb": {
+      "phone_apk_mb": 2.25,
+      "watch_apk_mb": 2.24
+    }
+  }
+}

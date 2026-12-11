@@ -6,6 +6,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -29,10 +33,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import kotlin.math.sqrt
 import org.json.JSONArray
 import org.json.JSONObject
 
-class WatchActivity : Activity() {
+class WatchActivity : Activity(), SensorEventListener {
     private lateinit var api: ZhiYuClient
     private lateinit var halo: WatchHaloView
     private lateinit var scroll: ScrollView
@@ -57,6 +62,16 @@ class WatchActivity : Activity() {
     private var draft = ""
     private var inputKind = "voice_text"
     private var editor: EditText? = null
+
+    // Wearable Sensor Context Fusion & Wrist-Flick Action Interaction
+    private var sensorMgr: SensorManager? = null
+    private var accelSensor: Sensor? = null
+    private val gravity = FloatArray(3)
+    private var smoothedLinearAccel = 0f
+    private var motionState = "stationary" // stationary | walking
+    private var lastFlickAt = 0L
+    private var lastGestureTriggeredAt = 0L
+    private var gestureTriggeredFlag = false
 
     private val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
 
@@ -96,6 +111,9 @@ class WatchActivity : Activity() {
         root.addView(halo, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
 
+        sensorMgr = getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        accelSensor = sensorMgr?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+
         events =
             runCatching { JSONArray(api.prefs.getString("events", "[]")).objects() }
                 .getOrDefault(emptyList())
@@ -122,15 +140,64 @@ class WatchActivity : Activity() {
     override fun onResume() {
         super.onResume()
         visible = true
+        accelSensor?.let { sensorMgr?.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
         ui.removeCallbacks(tick)
         ui.post(tick)
     }
 
     override fun onPause() {
         visible = false
+        sensorMgr?.unregisterListener(this)
         ui.removeCallbacks(tick)
         super.onPause()
     }
+
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+    override fun onSensorChanged(event: SensorEvent?) {
+        if (event == null || event.sensor.type != Sensor.TYPE_ACCELEROMETER) return
+        val alpha = 0.82f
+        gravity[0] = alpha * gravity[0] + (1 - alpha) * event.values[0]
+        gravity[1] = alpha * gravity[1] + (1 - alpha) * event.values[1]
+        gravity[2] = alpha * gravity[2] + (1 - alpha) * event.values[2]
+        val lx = event.values[0] - gravity[0]
+        val ly = event.values[1] - gravity[1]
+        val lz = event.values[2] - gravity[2]
+        val linMag = sqrt(lx * lx + ly * ly + lz * lz)
+        smoothedLinearAccel = 0.88f * smoothedLinearAccel + 0.12f * linMag
+        val nextState = if (smoothedLinearAccel >= 1.35f) "walking" else "stationary"
+        if (nextState != motionState) {
+            motionState = nextState
+        }
+        // Double wrist-flick hands-free gesture (>12.5 m/s^2 twice within 900ms)
+        val now = System.currentTimeMillis()
+        if (linMag > 12.5f && !busy && now - lastGestureTriggeredAt > 1800L) {
+            if (now - lastFlickAt in 140L..900L) {
+                lastGestureTriggeredAt = now
+                lastFlickAt = 0L
+                gestureTriggeredFlag = true
+                vibratePattern("safe")
+                if (page == "home" && api.connected) {
+                    note = "甩腕动作已唤醒语音首核"
+                    go("voice")
+                } else if (page == "detail") {
+                    note = "甩腕就绪：轻触首枚芯片1秒补证"
+                    scroll.smoothScrollTo(0, 0)
+                    render()
+                }
+            } else {
+                lastFlickAt = now
+            }
+        }
+    }
+
+    private fun buildAmbientContext(modality: String): JSONObject =
+        obj(
+            "motion_state" to motionState,
+            "linear_accel_mps2" to (kotlin.math.round(smoothedLinearAccel * 100f) / 100f),
+            "gesture_triggered" to gestureTriggeredFlag,
+            "interaction_modality" to modality,
+        ).also { gestureTriggeredFlag = false }
 
     override fun onDestroy() {
         ui.removeCallbacks(tick)
@@ -430,6 +497,8 @@ class WatchActivity : Activity() {
     private fun renderHome() {
         val blocked = events.count { it.optString("verdict") == "contradicted" }
         addViewCentered(styledText("今日守护 ${events.size} · 拦截 $blocked", 10.5f, ZhiYuPalette.textSub, center = true), 3)
+        val ctxLabel = if (motionState == "walking") "情境：步行移动 · 震动优先" else "情境：静坐专注 · 甩腕快核"
+        addViewCentered(styledText(ctxLabel, 9.8f, ZhiYuPalette.safe, center = true), 2)
 
         // Central Glowing Voice Quick-Check Orb (Watch-First Independent Entry!)
         val orb = VoiceOrbView(this).apply {
@@ -507,7 +576,15 @@ class WatchActivity : Activity() {
     }
 
     private fun submitWatchVoice(title: String, utterance: String) {
-        val inputs = JSONArray().put(api.makeInput(utterance, "voice_text", "watch_voice_primary"))
+        val inputs =
+            JSONArray().put(
+                api.makeInput(
+                    utterance,
+                    "voice_text",
+                    "watch_voice_primary",
+                    ambientContext = buildAmbientContext("voice"),
+                )
+            )
         submitIdempotent("/events", obj("title" to title, "mode" to "deep", "inputs" to inputs))
     }
 
@@ -588,7 +665,13 @@ class WatchActivity : Activity() {
                     } else {
                         val inputs =
                             JSONArray().put(
-                                api.makeInput(payload, "watch_chip", "watch_metacognitive_chip", label)
+                                api.makeInput(
+                                    payload,
+                                    "watch_chip",
+                                    "watch_metacognitive_chip",
+                                    label,
+                                    ambientContext = buildAmbientContext("watch_chip"),
+                                )
                             )
                         submitIdempotent("/events/$eventId/evidence", obj("mode" to "deep", "inputs" to inputs))
                     }
@@ -667,6 +750,14 @@ class WatchActivity : Activity() {
         val code = watchEditText("配对码", "202688")
         val srv = watchEditText("服务地址", api.base, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI)
         val user = watchEditText("账号", "demo")
+        watchPillButton("📡 局域网自动发现") {
+            runAction({ api.discoverServer() }) { found ->
+                val url = found as String
+                srv.setText(url)
+                note = "已发现服务：$url"
+                Toast.makeText(this, "已发现知域服务", Toast.LENGTH_SHORT).show()
+            }
+        }
         watchPillButton("一键配对绑定", "primary") {
             val root = srv.text.toString().trim()
             val who = user.text.toString().trim()

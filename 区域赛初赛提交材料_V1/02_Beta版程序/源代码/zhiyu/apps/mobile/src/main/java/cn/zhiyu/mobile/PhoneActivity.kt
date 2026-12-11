@@ -791,7 +791,16 @@ class PhoneActivity : Activity() {
         timeCard.addView(styledText("🔄 跨端证据汇聚时间线", 13.5f, ZhiYuPalette.textPrimary, bold = true))
         for (inp in inputs) {
             val isWatch = inp.optString("device_type") == "watch"
-            val tag = if (isWatch) "⌚ 手表端 V${inp.optInt("version", 1)}" else "📱 手机端 V${inp.optInt("version", 1)}"
+            val ctxObj = inp.optJSONObject("ambient_context")
+            val ctxSuffix =
+                when (ctxObj?.optString("motion_state")) {
+                    "walking" -> " · 步行通勤态"
+                    "stationary" -> " · 静坐专注态"
+                    else -> ""
+                }
+            val tag =
+                (if (isWatch) "⌚ 手表端 V${inp.optInt("version", 1)}" else "📱 手机端 V${inp.optInt("version", 1)}") +
+                    ctxSuffix
             val content = if (inp.optString("type") == "image") "图像附件（已完成 OCR + ELA + pHash 取证）" else inp.optString("text")
             timeCard.addView(styledText(tag, 11.5f, if (isWatch) ZhiYuPalette.safe else ZhiYuPalette.cyan, bold = true).apply { setPadding(0, dp(8), 0, dp(2)) })
             timeCard.addView(styledText(content, 12.5f, ZhiYuPalette.textPrimary))
@@ -865,6 +874,16 @@ class PhoneActivity : Activity() {
         card.addView(userIn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
         card.addView(
+            actionBtn("📡 局域网自动发现知域服务") {
+                runAction({ api.discoverServer() }) { found ->
+                    srvIn.setText(found as String)
+                    Toast.makeText(this, "已自动发现服务：$found", Toast.LENGTH_SHORT).show()
+                }
+            },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) },
+        )
+
+        card.addView(
             actionBtn("一键绑定知域服务", primary = true) {
                 runAction({
                     api.bind(srvIn.text.toString().trim(), userIn.text.toString().trim(), codeIn.text.toString().trim(), "mobile")
@@ -874,7 +893,7 @@ class PhoneActivity : Activity() {
                     go("feed", "")
                 }
             },
-            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(16) },
+            LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) },
         )
         add(card, 14)
         if (api.connected) add(actionBtn("返回首页") { go("feed") }, 10)

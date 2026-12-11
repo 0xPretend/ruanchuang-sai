@@ -10,8 +10,10 @@ import io
 import json
 import logging
 import threading
+from collections import OrderedDict
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from PIL import Image, ImageChops, ImageEnhance, ImageStat
@@ -21,6 +23,34 @@ logger = logging.getLogger(__name__)
 _ocr_lock = threading.Lock()
 _ocr_engine = None
 _ocr_failed = False
+
+# Content-Addressed Visual Forensics LRU Cache (Facade + Flyweight/Cache Pattern)
+# Eliminates redundant ONNX RapidOCR & JPEG ELA recompression during V1->V2 cross-device reversals.
+_cache_lock = threading.Lock()
+_FORENSICS_CACHE_MAX = 64
+_forensics_cache: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()
+_cache_hits = 0
+_cache_misses = 0
+
+
+def get_forensics_cache_stats() -> Dict[str, Any]:
+    with _cache_lock:
+        total = _cache_hits + _cache_misses
+        return {
+            "entries": len(_forensics_cache),
+            "max_entries": _FORENSICS_CACHE_MAX,
+            "hits": _cache_hits,
+            "misses": _cache_misses,
+            "hit_rate": round(_cache_hits / total, 4) if total else 0.0,
+        }
+
+
+def clear_forensics_cache() -> None:
+    global _cache_hits, _cache_misses
+    with _cache_lock:
+        _forensics_cache.clear()
+        _cache_hits = 0
+        _cache_misses = 0
 
 
 def _get_ocr():
@@ -170,6 +200,8 @@ class VisualForensicReport:
     reverse_matches: List[Dict[str, Any]] = field(default_factory=list)
     visual_flags: List[str] = field(default_factory=list)
     summary_text: str = "本事件未附带图像输入。"
+    cache_hit: bool = False
+    elapsed_ms: float = 0.0
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
@@ -181,26 +213,57 @@ def inspect_image(
     reference_index: Optional[List[Dict[str, Any]]] = None,
     ela_output_dir: Optional[Path] = None,
     phash_threshold: int = 14,
+    use_cache: bool = True,
 ) -> VisualForensicReport:
     """Run full local visual forensics: metadata + dHash/pHash reverse match + ELA + RapidOCR."""
+    global _cache_hits, _cache_misses
+    t0 = time.perf_counter()
     if not image_path or not image_path.is_file():
         return VisualForensicReport(has_image=False)
 
     raw_bytes = image_path.read_bytes()
     sha256 = hashlib.sha256(raw_bytes).hexdigest()
+    ref_sig = len(reference_index or [])
+    cache_key = f"{sha256}:{phash_threshold}:{ref_sig}"
 
-    with Image.open(image_path) as img:
+    if use_cache:
+        with _cache_lock:
+            cached = _forensics_cache.get(cache_key)
+            if cached is not None:
+                _forensics_cache.move_to_end(cache_key)
+                _cache_hits += 1
+                ela_preview_name = None
+                if ela_output_dir is not None and cached.get("ela_png_bytes"):
+                    ela_output_dir.mkdir(parents=True, exist_ok=True)
+                    ela_file = ela_output_dir / f"ela_{sha256[:16]}.png"
+                    if not ela_file.exists():
+                        ela_file.write_bytes(cached["ela_png_bytes"])
+                    ela_preview_name = ela_file.name
+                rep_dict = dict(cached["report"])
+                rep_dict["asset_id"] = asset_id
+                rep_dict["ela_preview_asset"] = ela_preview_name
+                rep_dict["cache_hit"] = True
+                rep_dict["elapsed_ms"] = round((time.perf_counter() - t0) * 1000.0, 2)
+                return VisualForensicReport(**rep_dict)
+            _cache_misses += 1
+
+    ela_png_bytes: Optional[bytes] = None
+    with Image.open(io.BytesIO(raw_bytes)) as img:
         width, height = img.size
         fmt = img.format or image_path.suffix.lstrip(".").upper()
         phash = compute_dhash(img)
         ela_metrics, ela_vis = run_ela(img)
+
+        png_buf = io.BytesIO()
+        ela_vis.save(png_buf, format="PNG")
+        ela_png_bytes = png_buf.getvalue()
 
         ela_preview_name = None
         if ela_output_dir is not None:
             ela_output_dir.mkdir(parents=True, exist_ok=True)
             ela_file = ela_output_dir / f"ela_{sha256[:16]}.png"
             if not ela_file.exists():
-                ela_vis.save(ela_file, format="PNG")
+                ela_file.write_bytes(ela_png_bytes)
             ela_preview_name = ela_file.name
 
     ocr_lines = extract_ocr_text(image_path)
@@ -269,7 +332,8 @@ def inspect_image(
     else:
         parts.append("反向搜图未命中已知旧图库（需结合文本与外部事实进一步判别）。")
 
-    return VisualForensicReport(
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 2)
+    report = VisualForensicReport(
         has_image=True,
         asset_id=asset_id,
         width=width,
@@ -283,4 +347,16 @@ def inspect_image(
         reverse_matches=reverse_matches[:3],
         visual_flags=visual_flags,
         summary_text="\n".join(parts),
+        cache_hit=False,
+        elapsed_ms=elapsed_ms,
     )
+    if use_cache:
+        with _cache_lock:
+            _forensics_cache[cache_key] = {
+                "report": report.to_dict(),
+                "ela_png_bytes": ela_png_bytes,
+            }
+            _forensics_cache.move_to_end(cache_key)
+            while len(_forensics_cache) > _FORENSICS_CACHE_MAX:
+                _forensics_cache.popitem(last=False)
+    return report

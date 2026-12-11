@@ -20,7 +20,7 @@ from engine.mar_engine import MAREngine
 
 @pytest.fixture()
 def client_env(tmp_path: Path):
-    app = create_app(state_dir=tmp_path / "state")
+    app = create_app(state_dir=tmp_path / "state", discovery_port=0)
     # Keep unit tests deterministic and offline without consuming live DeepSeek tokens
     app.state.store.engine = MAREngine(config=MARConfig(api_key="", enable_web_search=False))
     with TestClient(app) as client:
@@ -47,6 +47,7 @@ def client_env(tmp_path: Path):
         watch_id = r_watch.json()["data"]["device_id"]
 
         yield {
+            "app": app,
             "client": client,
             "headers": headers,
             "phone_id": phone_id,
@@ -273,3 +274,110 @@ def test_web_showcase_and_config_masking(client_env):
     cfg = c.get("/api/v1/config/mar", headers=hdr).json()["data"]
     assert "api_key" not in cfg
     assert "engine_mode" in cfg
+
+
+def test_lan_discovery_http_and_udp_responder(client_env):
+    import json
+    import socket
+
+    c = client_env["client"]
+    app = client_env["app"]
+
+    # 1. HTTP zero-config discovery beacon
+    r = c.get("/api/v1/discovery")
+    assert r.status_code == 200
+    assert "X-Process-Time-Ms" in r.headers
+    data = r.json()["data"]
+    assert data["magic"] == "ZHIYU_DISCOVER_ACK_V1"
+    assert data["service"] == "zhiyu-mar-unified"
+    assert "udp_lan_discovery" in data["capabilities"]
+    assert data["udp_responder_active"] is True
+
+    # 2. Live UDP datagram broadcast probe -> JSON ACK round-trip
+    udp_port = app.state.discovery.bound_port
+    assert udp_port > 0
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.settimeout(2.0)
+        sock.sendto(b"ZHIYU_DISCOVER_V1", ("127.0.0.1", udp_port))
+        raw, _ = sock.recvfrom(2048)
+    ack = json.loads(raw.decode("utf-8"))
+    assert ack["magic"] == "ZHIYU_DISCOVER_ACK_V1"
+    assert ack["api_path"] == "/api/v1"
+
+
+def test_watch_ambient_sensor_context_fusion(client_env):
+    c = client_env["client"]
+    hdr = client_env["headers"]
+
+    r = c.post(
+        "/api/v1/events",
+        headers=hdr,
+        json={
+            "device_id": client_env["watch_id"],
+            "client_event_id": "watch-sensor-ctx-1",
+            "title": "步行通勤听闻核验",
+            "mode": "fast",
+            "inputs": [
+                {
+                    "type": "voice_text",
+                    "text": "饭局听长辈说每天喝白醋泡鸡蛋加柠檬水能彻底根治糖尿病。",
+                    "source": "watch_voice_primary",
+                    "ambient_context": {
+                        "motion_state": "walking",
+                        "linear_accel_mps2": 2.18,
+                        "gesture_triggered": True,
+                        "interaction_modality": "voice",
+                    },
+                }
+            ],
+        },
+    )
+    assert r.status_code == 202
+    ev = wait_for_completed(c, hdr, r.json()["data"]["event_id"])
+    ctx = ev["result"]["context_awareness"]
+    assert ctx["motion_state"] == "walking"
+    assert ctx["gesture_triggered_count"] == 1
+    assert "wrist_gesture" in ctx["modalities_used"]
+    assert ctx["watch_delivery_policy"] == "haptic_first_glanceable"
+
+
+def test_visual_forensics_lru_cache_speedup(tmp_path: Path):
+    from engine.fact_verifier import load_reverse_image_index
+    from engine.visual_forensics import clear_forensics_cache, get_forensics_cache_stats, inspect_image
+
+    clear_forensics_cache()
+    img_path = ROOT / "demo" / "cases" / "case_bridge_aigc.png"
+    ref_idx = load_reverse_image_index()
+
+    rep_cold = inspect_image(img_path, asset_id="a1", reference_index=ref_idx, ela_output_dir=tmp_path / "ela1")
+    assert rep_cold.cache_hit is False
+    assert rep_cold.ela["level"] == "high_anomaly"
+
+    rep_warm = inspect_image(img_path, asset_id="a2", reference_index=ref_idx, ela_output_dir=tmp_path / "ela2")
+    assert rep_warm.cache_hit is True
+    assert rep_warm.asset_id == "a2"
+    assert (tmp_path / "ela2" / rep_warm.ela_preview_asset).is_file()
+    assert rep_warm.elapsed_ms <= max(rep_cold.elapsed_ms, 15.0)
+    stats = get_forensics_cache_stats()
+    assert stats["hits"] >= 1 and stats["misses"] >= 1
+
+
+def test_performance_metrics_and_concurrent_stability(client_env):
+    import concurrent.futures
+
+    c = client_env["client"]
+    hdr = client_env["headers"]
+
+    def _probe(i: int) -> int:
+        resp = c.get("/api/v1/presets" if i % 2 == 0 else "/api/v1/health", headers=hdr)
+        return resp.status_code
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        codes = list(pool.map(_probe, range(16)))
+    assert all(code == 200 for code in codes)
+
+    m = c.get("/api/v1/metrics").json()["data"]
+    assert m["sqlite_journal_mode"] in ("WAL", "MEMORY")
+    assert m["rest_api_latency"]["samples"] >= 16
+    assert "forensics_cache" in m
+    assert m["process_rss_mb"] >= 0.0

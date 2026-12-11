@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: 知域 ZhiYu 跨终端可信信息感知系统 API
-  version: 1.1.0
+  version: 1.2.0
   description: |
     面向第二十届全国大学生软件创新大赛（赛题二：AI融入日常）的统一跨端接口契约。
     封装 KDD 2026 论文 MAR (Metacognitive Agentic Reasoning) 多智能体框架，支撑 Android 手机端、
@@ -35,6 +35,14 @@ components:
         captured_at:
           type: string
           format: date-time
+        ambient_context:
+          type: object
+          description: "穿戴端传感器融合情境元数据（运动姿态、线性加速度与甩腕动作触发标识）"
+          properties:
+            motion_state: { type: string, enum: [stationary, walking, commuting] }
+            linear_accel_mps2: { type: number }
+            gesture_triggered: { type: boolean }
+            interaction_modality: { type: string }
     WatchPromptChip:
       type: object
       properties:
@@ -92,6 +100,16 @@ paths:
       summary: 服务健康与 MAR 引擎运行态探测
       responses:
         "200": { description: 服务正常 }
+  /discovery:
+    get:
+      summary: 局域网零配置设备自动发现元数据信标（配合 UDP 18766 广播应答器）
+      responses:
+        "200": { description: 返回局域网 IP、端口、模拟器桥接地址与端侧能力清单 }
+  /metrics:
+    get:
+      summary: 实时性能剖析遥测（REST P50/P95 时延、MAR 任务时延、视觉取证 LRU 缓存命中率、SQLite WAL 状态与内存 RSS）
+      responses:
+        "200": { description: 性能遥测快照 }
   /auth/token:
     post:
       summary: 账号配对登录获取 Bearer Token

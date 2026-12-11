@@ -133,14 +133,23 @@ class MAREngine:
         deduped_texts: List[Dict[str, Any]] = []
         image_inputs: List[Dict[str, Any]] = []
         watch_interventions: List[str] = []
+        ambient_contexts: List[Dict[str, Any]] = []
+        modalities_used = set()
         device_counts = {"phone": 0, "watch": 0}
         duplicate_count = 0
 
         for item in inputs:
             kind = item.get("type", "text")
+            modalities_used.add(kind)
             dev = item.get("device_type") or ("watch" if "watch" in str(item.get("source", "")) else "phone")
             dev_norm = "watch" if dev == "watch" else "phone"
             device_counts[dev_norm] += 1
+
+            amb = item.get("ambient_context")
+            if isinstance(amb, dict) and amb:
+                ambient_contexts.append(amb)
+                if amb.get("gesture_triggered"):
+                    modalities_used.add("wrist_gesture")
 
             if kind == "image":
                 image_inputs.append(item)
@@ -176,6 +185,10 @@ class MAREngine:
         if image_inputs:
             lines.append(f"[图像附件] 共 {len(image_inputs)} 张图像待视觉取证。")
 
+        latest_ctx = ambient_contexts[-1] if ambient_contexts else {}
+        motion_state = str(latest_ctx.get("motion_state") or "stationary")
+        gesture_count = sum(1 for c in ambient_contexts if c.get("gesture_triggered"))
+
         return {
             "primary_text": deduped_texts[0]["text"] if deduped_texts else "",
             "all_texts": [r["text"] for r in deduped_texts],
@@ -186,6 +199,15 @@ class MAREngine:
             "watch_interventions": watch_interventions,
             "device_counts": device_counts,
             "duplicate_count": duplicate_count,
+            "context_awareness": {
+                "motion_state": motion_state,
+                "gesture_triggered_count": gesture_count,
+                "sensor_samples": len(ambient_contexts),
+                "modalities_used": sorted(modalities_used),
+                "watch_delivery_policy": (
+                    "haptic_first_glanceable" if motion_state in ("walking", "commuting") else "balanced_halo_and_cards"
+                ),
+            },
         }
 
     # ------------------------------------------------------------------
@@ -277,12 +299,18 @@ class MAREngine:
             )
 
         metrics["total_latency_ms"] = int((time.perf_counter() - started) * 1000)
+        metrics["visual_forensics_ms"] = visual_report.elapsed_ms
+        metrics["visual_cache_hit"] = visual_report.cache_hit
         result["metrics"] = metrics
+        result["context_awareness"] = fused["context_awareness"]
+        if isinstance(result.get("mar_trace"), dict):
+            result["mar_trace"]["context_awareness"] = fused["context_awareness"]
         result["fusion"] = {
             "phone_inputs": fused["device_counts"]["phone"],
             "watch_inputs": fused["device_counts"]["watch"],
             "duplicates_removed": fused["duplicate_count"],
             "watch_interventions": fused["watch_interventions"],
+            "context_awareness": fused["context_awareness"],
         }
         result["visual_forensics"] = visual_report.to_dict()
         result["version_diff"] = self._compute_version_diff(request.previous_result, result, fused)
